@@ -61,376 +61,376 @@ int sigmoid_table[100]; // 計算高速化のためのシグモイド関数値�
 
 void main()
 {
-    int total_num_of_units, ilearn, iupdate, input_pattern, output_pattern, i, j;
-    float net_input, error, error_for_each_input, epsilon;
-    int inet_input, random_number, left_boundary, right_boundary, tmp;
-    FILE *stream;
+	int total_num_of_units, ilearn, iupdate, input_pattern, output_pattern, i, j;
+	float net_input, error, error_for_each_input, epsilon;
+	int inet_input, random_number, left_boundary, right_boundary, tmp;
+	FILE *stream;
 
-    total_num_of_units = NUM_INPUT+NUM_HIDDEN+NUM_OUTPUT;// 閾値表現用の素子はここでは除く。
-    epsilon = (float)EPSILON;
+	total_num_of_units = NUM_INPUT+NUM_HIDDEN+NUM_OUTPUT;// 閾値表現用の素子はここでは除く。
+	epsilon = (float)EPSILON;
 
-    // 計算高速化のためシグモイド関数のテーブルの作成。ゲインは1に固定。
-    for ( i = 0; i < 100; i++ ) 
-    {
-        sigmoid_table[i] = (int)( RAND_MAX * (1.0 / (1.0 + exp( (double)(i-50) * -0.2 ) ) ) );
-    }
+	// 計算高速化のためシグモイド関数のテーブルの作成。ゲインは1に固定。
+	for ( i = 0; i < 100; i++ ) 
+	{
+		sigmoid_table[i] = (int)( RAND_MAX * (1.0 / (1.0 + exp( (double)(i-50) * -0.2 ) ) ) );
+	}
 
-    // 結線構造のファイルからの読み込み。
-    stream = fopen( "weight.dat", "r" );
-    if( stream == NULL )
-    {
-        printf( "ファイルweight.datをオープンできません。\n" );
-        exit(0);
-    }
-    else
-    {
-        /* ファイルからまず行列Ａ用のデータを読みこむ */
-        for ( i = 0; i < total_num_of_units +1; i++ )
-        {
-            a[i][i] = 0;
-            for ( j = 0; j < i; j++ ) 
-	        {
-                fscanf( stream, "%d", &a[i][j] );
-	            a[j][i] = a[i][j];
-	        }
-	    }
+	// 結線構造のファイルからの読み込み。
+	stream = fopen( "weight.dat", "r" );
+	if( stream == NULL )
+	{
+		printf( "ファイルweight.datをオープンできません。\n" );
+		exit(0);
+	}
+	else
+	{
+		/* ファイルからまず行列Ａ用のデータを読みこむ */
+		for ( i = 0; i < total_num_of_units +1; i++ )
+		{
+			a[i][i] = 0;
+			for ( j = 0; j < i; j++ ) 
+			{
+				fscanf( stream, "%d", &a[i][j] );
+				a[j][i] = a[i][j];
+			}
+		}
 
-        /* 読み込んだデータの表示 */
-        printf( "結線の存在を示す行列Ａ:\n");
-        for ( i = 0; i < total_num_of_units +1; i++ )
-	    {
-            printf( "第 %d 行:   ", i );
-            for ( j = 0; j < total_num_of_units+1; j++ ) 
-	        {
-                printf( " %d ", a[i][j] );
-	        }
-            printf( "\n" );
-	    }
-        fclose( stream );
-   }
+		/* 読み込んだデータの表示 */
+		printf( "結線の存在を示す行列Ａ:\n");
+		for ( i = 0; i < total_num_of_units +1; i++ )
+		{
+			printf( "第 %d 行:   ", i );
+			for ( j = 0; j < total_num_of_units+1; j++ ) 
+			{
+				printf( " %d ", a[i][j] );
+			}
+			printf( "\n" );
+		}
+		fclose( stream );
+	}
 
-   // 入力値組の出現確率、及び学習目標の確率行列Ｑのファイルからの読み込み。
-   stream = fopen( "prob.dat", "r" );
-   if( stream == NULL )
-   {
-       printf( "ファイルprob.datをオープンできません。\n" );
-       exit(0);
-   }
-   else
-   {
-       /* ファイルからデータを読みこむ */
-       for ( j = 0; j < NUM_INPUT_PATTERN; j++ ) 
-	   {
-           fscanf( stream, "%f", &qin[j] );
-       }
-       for ( i = 0; i < NUM_OUTPUT_PATTERN; i++ )
-	   {
-           for ( j = 0; j < NUM_INPUT_PATTERN; j++ ) 
-	       {
-               fscanf( stream, "%f", &q[i][j] );
-	       }
-	   }
+	// 入力値組の出現確率、及び学習目標の確率行列Ｑのファイルからの読み込み。
+	stream = fopen( "prob.dat", "r" );
+	if( stream == NULL )
+	{
+		printf( "ファイルprob.datをオープンできません。\n" );
+		exit(0);
+	}
+	else
+	{
+		/* ファイルからデータを読みこむ */
+		for ( j = 0; j < NUM_INPUT_PATTERN; j++ ) 
+		{
+			fscanf( stream, "%f", &qin[j] );
+		}
+		for ( i = 0; i < NUM_OUTPUT_PATTERN; i++ )
+		{
+			for ( j = 0; j < NUM_INPUT_PATTERN; j++ ) 
+			{
+				fscanf( stream, "%f", &q[i][j] );
+			}
+		}
 
-       /* 読み込んだデータの表示 */
-       printf( "各入力値組の出現確率):\n");
-       for ( j = 0; j < NUM_INPUT_PATTERN; j++ ) 
-	   {
-           printf(" %f ", qin[j] );
-       }
-       printf( "\n" );
-       printf( "学習目標の確率行列Ｑ(各入力値組に対する出力値組の出現確率):\n");
-       printf( "行列Ｑでは列が入力値組、行が出力値組を表す(q[output_pattern][input_pattern])。\n");
-       for ( i = 0; i < NUM_OUTPUT_PATTERN; i++ )
-	   {
-           for ( j = 0; j < NUM_INPUT_PATTERN; j++ ) 
-	       {
-               printf(" %f ", q[i][j] );
-	       }
-           printf( "\n" );
-       }
-       fclose( stream );
-   }
+		/* 読み込んだデータの表示 */
+		printf( "各入力値組の出現確率):\n");
+		for ( j = 0; j < NUM_INPUT_PATTERN; j++ ) 
+		{
+			printf(" %f ", qin[j] );
+		}
+		printf( "\n" );
+		printf( "学習目標の確率行列Ｑ(各入力値組に対する出力値組の出現確率):\n");
+		printf( "行列Ｑでは列が入力値組、行が出力値組を表す(q[output_pattern][input_pattern])。\n");
+		for ( i = 0; i < NUM_OUTPUT_PATTERN; i++ )
+		{
+			for ( j = 0; j < NUM_INPUT_PATTERN; j++ ) 
+			{
+				printf(" %f ", q[i][j] );
+			}
+			printf( "\n" );
+		}
+		fclose( stream );
+	}
 
-   // ボルツマンマシンの学習。
-   // 乱数の種の設定。
-   srand(0);
-   // 重みの初期化。
-   for ( i = 0; i < total_num_of_units +1; i++ )
-   {
-       for ( j = 0; j < total_num_of_units+1; j++ ) 
-       {
-           w[i][j] = 0;
-       }
-   }
+	// ボルツマンマシンの学習。
+	// 乱数の種の設定。
+	srand(0);
+	// 重みの初期化。
+	for ( i = 0; i < total_num_of_units +1; i++ )
+	{
+		for ( j = 0; j < total_num_of_units+1; j++ ) 
+		{
+			w[i][j] = 0;
+		}
+	}
 
-   // 学習の繰り返しループ。
-   for ( ilearn = 0; ilearn < NUM_LEARN; ilearn++ )
-   {
+	// 学習の繰り返しループ。
+	for ( ilearn = 0; ilearn < NUM_LEARN; ilearn++ )
+	{
 
-       // 入力素子値組をqinの確率に従って発生する。
-       random_number = rand();
-       right_boundary = 0;
-       for ( input_pattern = 0; input_pattern < NUM_INPUT_PATTERN; input_pattern++ )
-	   {
-	       left_boundary = right_boundary;
-           right_boundary = left_boundary + (int)(qin[input_pattern] * RAND_MAX);
-	       if ( (random_number < right_boundary) && (random_number > left_boundary) )
-	           break;
-	   }
-       // input_pattern の２進数表現が入力値組となる。
-       // この入力値組をボルツマンマシンへの入力として設定する。
-       tmp = input_pattern;
-       for ( i = 1; i < NUM_INPUT+1; i++ )
-	   {
-           x[i] = tmp % 2;
-	       tmp = tmp / 2;
-	   }
-       // 閾値用に x[0] = 1.0 とする。
-       x[0] = 1;
+		// 入力素子値組をqinの確率に従って発生する。
+		random_number = rand();
+		right_boundary = 0;
+		for ( input_pattern = 0; input_pattern < NUM_INPUT_PATTERN; input_pattern++ )
+		{
+			left_boundary = right_boundary;
+			right_boundary = left_boundary + (int)(qin[input_pattern] * RAND_MAX);
+			if ( (random_number < right_boundary) && (random_number > left_boundary) )
+			break;
+		}
+		// input_pattern の２進数表現が入力値組となる。
+		// この入力値組をボルツマンマシンへの入力として設定する。
+		tmp = input_pattern;
+		for ( i = 1; i < NUM_INPUT+1; i++ )
+		{
+			x[i] = tmp % 2;
+			tmp = tmp / 2;
+		}
+		// 閾値用に x[0] = 1.0 とする。
+		x[0] = 1;
 
-       // 配列の初期化。
-       for ( i = 0; i < total_num_of_units +1; i++ )
-	   {
-           for ( j = 0; j < i; j++ ) 
-	       {
-	           wp[i][j] = 0;
-               wn[i][j] = 0;
-	       }
-       }
-       for ( i = 0; i < NUM_OUTPUT_PATTERN; i++ )
-	   {
-           p[i][input_pattern] = 0;
-	   }
+		// 配列の初期化。
+		for ( i = 0; i < total_num_of_units +1; i++ )
+		{
+			for ( j = 0; j < i; j++ ) 
+			{
+				wp[i][j] = 0;
+				wn[i][j] = 0;
+			}
+		}
+		for ( i = 0; i < NUM_OUTPUT_PATTERN; i++ )
+		{
+			p[i][input_pattern] = 0;
+		}
 
-       // まずは入出力素子値を固定し、隠れ素子のみを状態更新し、結線両端の素子値が同時に１
-       // となる頻度を求める。状態更新回数は素子当たり NUM_UPDATE とする。素子iと素子jが
-       // 同時に１となる頻度はi>jとして、wp[i][j] に記録する。
+		// まずは入出力素子値を固定し、隠れ素子のみを状態更新し、結線両端の素子値が同時に１
+		// となる頻度を求める。状態更新回数は素子当たり NUM_UPDATE とする。素子iと素子jが
+		// 同時に１となる頻度はi>jとして、wp[i][j] に記録する。
 
-       // 出力素子値組をＱの確率に従って発生する。
-       random_number = rand();
-       right_boundary = 0;
-       for ( output_pattern = 0; output_pattern < NUM_OUTPUT_PATTERN; output_pattern++ )
-	   {
-	       left_boundary = right_boundary;
-	       right_boundary = left_boundary + (int)(q[output_pattern][input_pattern] * RAND_MAX);
-	       if ( (random_number < right_boundary) && (random_number > left_boundary) )
-	       break;
-	   }
-       // output_pattern の２進数表現が出力値組となる。
-       // この出力値組をボルツマンマシンへの学習目標出力として設定する。
-       tmp = output_pattern;
-       for ( i = NUM_INPUT+NUM_HIDDEN+1; i < NUM_INPUT+NUM_HIDDEN+NUM_OUTPUT+1; i++ )
-	   {
-           x[i] = tmp % 2;
-	       tmp = tmp / 2;
-	   }
+		// 出力素子値組をＱの確率に従って発生する。
+		random_number = rand();
+		right_boundary = 0;
+		for ( output_pattern = 0; output_pattern < NUM_OUTPUT_PATTERN; output_pattern++ )
+		{
+			left_boundary = right_boundary;
+			right_boundary = left_boundary + (int)(q[output_pattern][input_pattern] * RAND_MAX);
+			if ( (random_number < right_boundary) && (random_number > left_boundary) )
+			break;
+		}
+		// output_pattern の２進数表現が出力値組となる。
+		// この出力値組をボルツマンマシンへの学習目標出力として設定する。
+		tmp = output_pattern;
+		for ( i = NUM_INPUT+NUM_HIDDEN+1; i < NUM_INPUT+NUM_HIDDEN+NUM_OUTPUT+1; i++ )
+		{
+			x[i] = tmp % 2;
+			tmp = tmp / 2;
+		}
 
-       // 固定した入出力素子値の下で隠れ素子値を NUM_UPDATE 回更新する。
-       for ( iupdate = 0; iupdate < NUM_UPDATE; iupdate++ )
-	   {
-	       // 隠れ素子値の更新。
-           for ( j = NUM_INPUT+1; j < NUM_INPUT+1+NUM_HIDDEN; j++ )
-	       {
-               net_input = 0;
-               for ( i = 0; i < total_num_of_units+1; i++ )
-	           {
-                    net_input = net_input + w[i][j] * x[i];
-               }
-	           // テーブルに格納したシグモイド関数値の利用。
-	           inet_input = (int)(net_input * 5) + 50;
-               if ( inet_input > 99 ) inet_input = 99;
-	           else if ( inet_input < 0 ) inet_input = 0;
-	           if ( rand() < sigmoid_table[inet_input] ) x[j] = 1;
-	           else x[j] = 0; 
-           }
+		// 固定した入出力素子値の下で隠れ素子値を NUM_UPDATE 回更新する。
+		for ( iupdate = 0; iupdate < NUM_UPDATE; iupdate++ )
+		{
+			// 隠れ素子値の更新。
+			for ( j = NUM_INPUT+1; j < NUM_INPUT+1+NUM_HIDDEN; j++ )
+			{
+				net_input = 0;
+				for ( i = 0; i < total_num_of_units+1; i++ )
+				{
+					net_input = net_input + w[i][j] * x[i];
+				}
+				// テーブルに格納したシグモイド関数値の利用。
+				inet_input = (int)(net_input * 5) + 50;
+				if ( inet_input > 99 ) inet_input = 99;
+				else if ( inet_input < 0 ) inet_input = 0;
+				if ( rand() < sigmoid_table[inet_input] ) x[j] = 1;
+				else x[j] = 0; 
+			}
 
-	       // 結線の両側の素子が同時に１になる頻度。
-           for ( i = 0; i < total_num_of_units +1; i++ )
-           {
-               for ( j = 0; j < i; j++ ) 
-	           {
-		           if ( a[i][j] == 1 )
-	               wp[i][j] = wp[i][j] + x[i] * x[j];
-               }
-	       }
+			// 結線の両側の素子が同時に１になる頻度。
+			for ( i = 0; i < total_num_of_units +1; i++ )
+			{
+				for ( j = 0; j < i; j++ ) 
+				{
+					if ( a[i][j] == 1 )
+					wp[i][j] = wp[i][j] + x[i] * x[j];
+				}
+			}
 
-       } // for ( iupdate = 0; iupdate < NUM_UPDATE; iupdate++ )
+		} // for ( iupdate = 0; iupdate < NUM_UPDATE; iupdate++ )
 
-	   // 入力素子値固定、出力素子値自由の下で隠れ素子値と出力素子値を NUM_UPDATE 回更新する。
-       for ( iupdate = 0; iupdate < NUM_UPDATE; iupdate++ )
-	   {
-	       // 隠れ素子値と出力素子値の更新。
-           for ( j = NUM_INPUT+1; j < total_num_of_units+1; j++ )
-	       {
-	           net_input = 0;
-               for ( i = 0; i < total_num_of_units+1; i++ )
-	           {
-                   net_input = net_input + w[i][j] * x[i];
-               }
-               // テーブルに格納したシグモイド関数値の利用。
-	           inet_input = (int)(net_input * 5) + 50;
-               if ( inet_input > 99 ) inet_input = 99;
-	           else if ( inet_input < 0 ) inet_input = 0;
-	           if ( rand() < sigmoid_table[inet_input] ) x[j] = 1;
-	           else x[j] = 0; 
-	       }
+		// 入力素子値固定、出力素子値自由の下で隠れ素子値と出力素子値を NUM_UPDATE 回更新する。
+		for ( iupdate = 0; iupdate < NUM_UPDATE; iupdate++ )
+		{
+			// 隠れ素子値と出力素子値の更新。
+			for ( j = NUM_INPUT+1; j < total_num_of_units+1; j++ )
+			{
+				net_input = 0;
+				for ( i = 0; i < total_num_of_units+1; i++ )
+				{
+					net_input = net_input + w[i][j] * x[i];
+				}
+				// テーブルに格納したシグモイド関数値の利用。
+				inet_input = (int)(net_input * 5) + 50;
+				if ( inet_input > 99 ) inet_input = 99;
+				else if ( inet_input < 0 ) inet_input = 0;
+				if ( rand() < sigmoid_table[inet_input] ) x[j] = 1;
+				else x[j] = 0; 
+			}
 
-           // 結線の両側の素子が同時に１になる確率。
-           for ( i = 0; i < total_num_of_units +1; i++ )
-	       {
-               for ( j = 0; j < i; j++ ) 
-	           {
-		           if ( a[i][j] == 1 )
-		           wn[i][j] = wn[i][j] + x[i] * x[j];
-               }
-	       }
+			// 結線の両側の素子が同時に１になる確率。
+			for ( i = 0; i < total_num_of_units +1; i++ )
+			{
+				for ( j = 0; j < i; j++ ) 
+				{
+					if ( a[i][j] == 1 )
+					wn[i][j] = wn[i][j] + x[i] * x[j];
+				}
+			}
 
-           // 出現した出力素子値組（出力値組を２進数とみて１０進数表現へ）。
-           output_pattern = 0;
-           for ( i = NUM_INPUT+NUM_HIDDEN+NUM_OUTPUT; i > NUM_INPUT+NUM_HIDDEN; i-- )
-	       {
-               output_pattern = output_pattern * 2 + x[i];
-	       }
-	       // 出現した出力素子値組の頻度を記録。
-	       p[output_pattern][input_pattern] = p[output_pattern][input_pattern] + 1;
-	   } // for ( iupdate = 0; iupdate < NUM_UPDATE; iupdate++ )
+			// 出現した出力素子値組（出力値組を２進数とみて１０進数表現へ）。
+			output_pattern = 0;
+			for ( i = NUM_INPUT+NUM_HIDDEN+NUM_OUTPUT; i > NUM_INPUT+NUM_HIDDEN; i-- )
+			{
+				output_pattern = output_pattern * 2 + x[i];
+			}
+			// 出現した出力素子値組の頻度を記録。
+			p[output_pattern][input_pattern] = p[output_pattern][input_pattern] + 1;
+		} // for ( iupdate = 0; iupdate < NUM_UPDATE; iupdate++ )
 
-       // 出現した出力素子値組の頻度を正規化。
-       for ( i = 0; i < NUM_OUTPUT_PATTERN; i++ )
-       {
-           p[i][input_pattern] = p[i][input_pattern] / (float)NUM_UPDATE;
-	   }
+		// 出現した出力素子値組の頻度を正規化。
+		for ( i = 0; i < NUM_OUTPUT_PATTERN; i++ )
+		{
+			p[i][input_pattern] = p[i][input_pattern] / (float)NUM_UPDATE;
+		}
 
-       // 重みの修正。
-       for ( i = 0; i < total_num_of_units +1; i++ )
-       {
-           for ( j = 0; j < i; j++ ) 
-           {
-               if ( a[i][j] == 1 )
-               {
-                  w[i][j] = w[i][j] + epsilon * (float)(wp[i][j] - wn[i][j]) / (float)NUM_UPDATE;
-	              w[j][i] = w[i][j];
-	           }
-	       }
-	   }
+		// 重みの修正。
+		for ( i = 0; i < total_num_of_units +1; i++ )
+		{
+			for ( j = 0; j < i; j++ ) 
+			{
+				if ( a[i][j] == 1 )
+				{
+					w[i][j] = w[i][j] + epsilon * (float)(wp[i][j] - wn[i][j]) / (float)NUM_UPDATE;
+					w[j][i] = w[i][j];
+				}
+			}
+		}
 
-       // 誤差の評価。
-       error_for_each_input = 0;
-       for ( j = 0; j < NUM_OUTPUT_PATTERN; j++ )
-	   {
-	       if ( q[j][input_pattern] != 0 )
-           error_for_each_input = error_for_each_input + 
-	       q[j][input_pattern] * (float)log( (double)(q[j][input_pattern] / (p[j][input_pattern] + 0.00001)) );
-	   }
-       printf( "学習回数 = %d, 入力素子値組NO. = %d, 誤差 = %f \n", ilearn, input_pattern, error_for_each_input ); 
+		// 誤差の評価。
+		error_for_each_input = 0;
+		for ( j = 0; j < NUM_OUTPUT_PATTERN; j++ )
+		{
+			if ( q[j][input_pattern] != 0 )
+			error_for_each_input = error_for_each_input + 
+			q[j][input_pattern] * (float)log( (double)(q[j][input_pattern] / (p[j][input_pattern] + 0.00001)) );
+		}
+		printf( "学習回数 = %d, 入力素子値組NO. = %d, 誤差 = %f \n", ilearn, input_pattern, error_for_each_input ); 
 
-   } // 学習の繰り返しループの終了。
+	} // 学習の繰り返しループの終了。
 
-// 学習によって形成されたボルツマンマシンが
-// 各入力素子値組に対して各出力素子値組を生成する確率。
-// 配列の初期化。
-       for ( i = 0; i < NUM_OUTPUT_PATTERN; i++ )
-         {
-          for ( j = 0; j < NUM_INPUT_PATTERN; j++ ) 
-            {
-             p[i][j] = 0;
-            }
-	 }
+	// 学習によって形成されたボルツマンマシンが
+	// 各入力素子値組に対して各出力素子値組を生成する確率。
+	// 配列の初期化。
+	for ( i = 0; i < NUM_OUTPUT_PATTERN; i++ )
+	{
+		for ( j = 0; j < NUM_INPUT_PATTERN; j++ ) 
+		{
+			p[i][j] = 0;
+		}
+	}
 
-// 入力素子値組に関するループ。
-    for ( input_pattern = 0; input_pattern < NUM_INPUT_PATTERN; input_pattern++ )
-      {
-       // input_pattern の２進数表現が入力値組となる。
-       // この入力値組をボルツマンマシンへの入力として設定する。
-       tmp = input_pattern;
-       for ( i = 1; i < NUM_INPUT+1; i++ )
-         {
-          x[i] = tmp % 2;
-	  tmp = tmp / 2;
-         }
-       // 閾値用に x[0] = 1.0 とする。
-       x[0] = 1;
+	// 入力素子値組に関するループ。
+	for ( input_pattern = 0; input_pattern < NUM_INPUT_PATTERN; input_pattern++ )
+	{
+		// input_pattern の２進数表現が入力値組となる。
+		// この入力値組をボルツマンマシンへの入力として設定する。
+		tmp = input_pattern;
+		for ( i = 1; i < NUM_INPUT+1; i++ )
+		{
+			x[i] = tmp % 2;
+			tmp = tmp / 2;
+		}
+		// 閾値用に x[0] = 1.0 とする。
+		x[0] = 1;
 
-       // 入力素子値固定、出力素子値自由の下で隠れ素子値と出力素子値を NUM_UPDATE 回更新する。
-       for ( iupdate = 0; iupdate < NUM_UPDATE; iupdate++ )
-         {
-	  // 隠れ素子値と出力素子値の更新。
-          for ( j = NUM_INPUT+1; j < total_num_of_units+1; j++ )
-            {
-             net_input = 0;
-             for ( i = 0; i < total_num_of_units+1; i++ )
-               {
-                net_input = net_input + w[i][j] * x[i];
-               }
-             // テーブルに格納したシグモイド関数値の利用。
-	     inet_input = (int)(net_input * 5) + 50;
-	     if ( inet_input > 99 ) inet_input = 99;
-	     else if ( inet_input < 0 ) inet_input = 0;
-	     if ( rand() < sigmoid_table[inet_input] ) x[j] = 1;
-	     else x[j] = 0; 
-	    }
+		// 入力素子値固定、出力素子値自由の下で隠れ素子値と出力素子値を NUM_UPDATE 回更新する。
+		for ( iupdate = 0; iupdate < NUM_UPDATE; iupdate++ )
+		{
+			// 隠れ素子値と出力素子値の更新。
+			for ( j = NUM_INPUT+1; j < total_num_of_units+1; j++ )
+			{
+				net_input = 0;
+				for ( i = 0; i < total_num_of_units+1; i++ )
+				{
+					net_input = net_input + w[i][j] * x[i];
+				}
+				// テーブルに格納したシグモイド関数値の利用。
+				inet_input = (int)(net_input * 5) + 50;
+				if ( inet_input > 99 ) inet_input = 99;
+				else if ( inet_input < 0 ) inet_input = 0;
+				if ( rand() < sigmoid_table[inet_input] ) x[j] = 1;
+				else x[j] = 0; 
+			}
 
-	  // 出現した出力素子値組（出力値組を２進数とみて１０進数表現へ）。
-          output_pattern = 0;
-          for ( i = NUM_INPUT+NUM_HIDDEN+NUM_OUTPUT; i > NUM_INPUT+NUM_HIDDEN; i-- )
-            {
-             output_pattern = output_pattern * 2 + x[i];
-            }
-	  // 出現した出力素子値組の頻度を記録。
-	  p[output_pattern][input_pattern] = p[output_pattern][input_pattern] + 1;
+			// 出現した出力素子値組（出力値組を２進数とみて１０進数表現へ）。
+			output_pattern = 0;
+			for ( i = NUM_INPUT+NUM_HIDDEN+NUM_OUTPUT; i > NUM_INPUT+NUM_HIDDEN; i-- )
+			{
+				output_pattern = output_pattern * 2 + x[i];
+			}
+			// 出現した出力素子値組の頻度を記録。
+			p[output_pattern][input_pattern] = p[output_pattern][input_pattern] + 1;
 
-	 } // for ( iupdate = 0; iupdate < NUM_UPDATE; iupdate++ )
+		} // for ( iupdate = 0; iupdate < NUM_UPDATE; iupdate++ )
 
-      } // 入力素子値組に関するループを終了。
+	} // 入力素子値組に関するループを終了。
 
-    // 出現した出力素子値組の頻度を正規化。
-    for ( i = 0; i < NUM_OUTPUT_PATTERN; i++ )
-      {
-       for ( j = 0; j < NUM_INPUT_PATTERN; j++ ) 
-         {
-          p[i][j] = p[i][j] / (float)NUM_UPDATE;
-  	 }
-      }
+	// 出現した出力素子値組の頻度を正規化。
+	for ( i = 0; i < NUM_OUTPUT_PATTERN; i++ )
+	{
+		for ( j = 0; j < NUM_INPUT_PATTERN; j++ ) 
+		{
+			p[i][j] = p[i][j] / (float)NUM_UPDATE;
+		}
+	}
 
-// 学習によって形成されたボルツマンマシンが
-// 各入力素子値組に対して各出力素子値組を生成する確率を表示。
-      printf( "\n" );
-      printf( "学習結果の確率行列Ｐ(各入力値組に対する出力値組の出現確率):\n");
-      printf( "行列Ｐでは列が入力値組、行が出力値組を表す(p[output_pattern][input_pattern])。\n");
-       for ( i = 0; i < NUM_OUTPUT_PATTERN; i++ )
-	 {
-          for ( j = 0; j < NUM_INPUT_PATTERN; j++ ) 
-            {
-             printf(" %6.3f ", p[i][j] );
-	    }
-          printf( "\n" );
-	 }
+	// 学習によって形成されたボルツマンマシンが
+	// 各入力素子値組に対して各出力素子値組を生成する確率を表示。
+	printf( "\n" );
+	printf( "学習結果の確率行列Ｐ(各入力値組に対する出力値組の出現確率):\n");
+	printf( "行列Ｐでは列が入力値組、行が出力値組を表す(p[output_pattern][input_pattern])。\n");
+	for ( i = 0; i < NUM_OUTPUT_PATTERN; i++ )
+	{
+		for ( j = 0; j < NUM_INPUT_PATTERN; j++ ) 
+		{
+			printf(" %6.3f ", p[i][j] );
+		}
+		printf( "\n" );
+	}
 
-// 学習によって形成されたボルツマンマシンの結線重みの表示。
-       printf( "結線の重みを示す行列Ｗ:\n");
-       for ( i = 0; i < total_num_of_units +1; i++ )
-         {
-          printf( "第 %d 行:   ", i );
-          for ( j = 0; j < total_num_of_units+1; j++ ) 
-            {
-             printf( " %6.3f ", w[i][j] );
-            }
-          printf( "\n" );
-	 }
+	// 学習によって形成されたボルツマンマシンの結線重みの表示。
+	printf( "結線の重みを示す行列Ｗ:\n");
+	for ( i = 0; i < total_num_of_units +1; i++ )
+	{
+		printf( "第 %d 行:   ", i );
+		for ( j = 0; j < total_num_of_units+1; j++ ) 
+		{
+			printf( " %6.3f ", w[i][j] );
+		}
+		printf( "\n" );
+	}
 
-// 学習によって形成されたボルツマンマシンが生成する確率Ｐと学習目標の確率Ｑの誤差を表示。
-       error = 0;
-       for ( i = 0; i < NUM_INPUT_PATTERN; i++ )
-         {
-          error_for_each_input = 0;
-          for ( j = 0; j < NUM_OUTPUT_PATTERN; j++ )
-            {
-	     if ( q[j][i] != 0 )
-	        error_for_each_input = error_for_each_input + 
-	                              q[j][i] * (float)log( (double)(q[j][i] / (p[j][i] + 0.00001)) );
-	    }
-	  error = error + qin[i] * error_for_each_input;
-	  }
-        printf( "ＰとＱの誤差 = %f \n", error ); 
+	// 学習によって形成されたボルツマンマシンが生成する確率Ｐと学習目標の確率Ｑの誤差を表示。
+	error = 0;
+	for ( i = 0; i < NUM_INPUT_PATTERN; i++ )
+	{
+		error_for_each_input = 0;
+		for ( j = 0; j < NUM_OUTPUT_PATTERN; j++ )
+		{
+			if ( q[j][i] != 0 )
+			error_for_each_input = error_for_each_input + 
+			q[j][i] * (float)log( (double)(q[j][i] / (p[j][i] + 0.00001)) );
+		}
+		error = error + qin[i] * error_for_each_input;
+	}
+	printf( "ＰとＱの誤差 = %f \n", error ); 
 
 }
